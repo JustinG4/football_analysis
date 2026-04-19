@@ -18,8 +18,11 @@ class CameraMovementEstimator():
 
         first_frame_grayscale = cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
         mask_features = np.zeros_like(first_frame_grayscale)
-        mask_features[:,0:20] = 1
-        mask_features[:,900:1050] = 1
+        frame_width = first_frame_grayscale.shape[1]
+        mask_width = min(20, frame_width)
+        right_start = max(frame_width - mask_width, 0)
+        mask_features[:,0:mask_width] = 1
+        mask_features[:,right_start:frame_width] = 1
 
         self.features = dict(
             maxCorners = 100,
@@ -53,7 +56,25 @@ class CameraMovementEstimator():
 
         for frame_num in range(1,len(frames)):
             frame_gray = cv2.cvtColor(frames[frame_num],cv2.COLOR_BGR2GRAY)
-            new_features, _,_ = cv2.calcOpticalFlowPyrLK(old_gray,frame_gray,old_features,None,**self.lk_params)
+            if old_features is None or len(old_features) == 0:
+                old_features = cv2.goodFeaturesToTrack(old_gray,**self.features)
+                if old_features is None or len(old_features) == 0:
+                    old_gray = frame_gray.copy()
+                    continue
+
+            new_features, status,_ = cv2.calcOpticalFlowPyrLK(old_gray,frame_gray,old_features,None,**self.lk_params)
+            if new_features is None or status is None:
+                old_gray = frame_gray.copy()
+                old_features = cv2.goodFeaturesToTrack(old_gray,**self.features)
+                continue
+
+            valid_features = status.reshape(-1) == 1
+            new_features = new_features[valid_features]
+            old_features = old_features[valid_features]
+            if len(new_features) == 0:
+                old_gray = frame_gray.copy()
+                old_features = cv2.goodFeaturesToTrack(old_gray,**self.features)
+                continue
 
             max_distance = 0
             camera_movement_x, camera_movement_y = 0,0

@@ -1,2 +1,8 @@
 *__pycahce__*
 *.pyc
+.DS_Store
+.venv/
+input_videos/*.mp4
+models/*.pt
+output_videos/*.avi
+stubs/*_test.pkl
